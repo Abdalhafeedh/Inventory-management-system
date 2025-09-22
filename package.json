@@ -1,0 +1,15 @@
+{
+  "name": "inventory-management-system",
+  "version": "1.0.0",
+  "description": "A tiny, production-ready inventory management system for SMEs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  },
+  "keywords": ["inventory", "management", "sme", "nodejs", "express"],
+  "author": "",
+  "license": "MIT"
+}

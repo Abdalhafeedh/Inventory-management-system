@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Management - Inventory Management System</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📦 Inventory Management System</h1>
+            <nav>
+                <a href="/" class="nav-link">Dashboard</a>
+                <a href="/products.html" class="nav-link">Products</a>
+                <a href="/stock.html" class="nav-link active">Stock</a>
+            </nav>
+        </header>
+
+        <main>
+            <div class="page-header">
+                <h2>Stock Management</h2>
+                <p>Record stock movements and check current levels</p>
+            </div>
+
+            <div class="content-grid">
+                <div class="card">
+                    <h3>Stock In</h3>
+                    <form id="stock-in-form">
+                        <div class="form-group">
+                            <label for="in-product">Product</label>
+                            <select id="in-product" name="product_id" required>
+                                <option value="">Select a product...</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="in-qty">Quantity</label>
+                            <input type="number" id="in-qty" name="qty" min="1" required placeholder="Enter quantity">
+                        </div>
+                        
+                        <button type="submit" class="btn btn-success">Stock In</button>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <h3>Stock Out</h3>
+                    <form id="stock-out-form">
+                        <div class="form-group">
+                            <label for="out-product">Product</label>
+                            <select id="out-product" name="product_id" required>
+                                <option value="">Select a product...</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="out-qty">Quantity</label>
+                            <input type="number" id="out-qty" name="qty" min="1" required placeholder="Enter quantity">
+                        </div>
+                        
+                        <button type="submit" class="btn btn-warning">Stock Out</button>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <h3>Check Stock Level</h3>
+                    <form id="check-stock-form">
+                        <div class="form-group">
+                            <label for="check-product">Product</label>
+                            <select id="check-product" name="product_id" required>
+                                <option value="">Select a product...</option>
+                            </select>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-info">Check Level</button>
+                    </form>
+                    
+                    <div id="stock-result" class="stock-result"></div>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>&copy; 2024 Inventory Management System - Built for SMEs</p>
+        </footer>
+    </div>
+
+    <script>
+        let products = [];
+
+        // Load products for dropdowns
+        async function loadProducts() {
+            try {
+                const response = await fetch('/api/products');
+                products = await response.json();
+                updateProductDropdowns();
+            } catch (error) {
+                console.error('Error loading products:', error);
+                showMessage('Failed to load products', 'error');
+            }
+        }
+
+        function updateProductDropdowns() {
+            const selects = ['in-product', 'out-product', 'check-product'];
+            
+            selects.forEach(selectId => {
+                const select = document.getElementById(selectId);
+                select.innerHTML = '<option value="">Select a product...</option>';
+                
+                products.forEach(product => {
+                    const option = document.createElement('option');
+                    option.value = product.id;
+                    option.textContent = `${product.name} (${product.sku}) - Stock: ${product.current_stock}`;
+                    select.appendChild(option);
+                });
+            });
+        }
+
+        // Handle stock in form
+        document.getElementById('stock-in-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await handleStockMovement(e.target, 'in');
+        });
+
+        // Handle stock out form
+        document.getElementById('stock-out-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await handleStockMovement(e.target, 'out');
+        });
+
+        // Handle check stock form
+        document.getElementById('check-stock-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const productId = formData.get('product_id');
+            
+            try {
+                const response = await fetch(`/api/stock/level?product_id=${productId}`);
+                const result = await response.json();
+                
+                if (response.ok) {
+                    const product = products.find(p => p.id === parseInt(productId));
+                    document.getElementById('stock-result').innerHTML = `
+                        <div class="stock-info">
+                            <h4>${product.name}</h4>
+                            <div class="current-stock ${result.qty <= product.reorder_level ? 'low' : 'good'}">
+                                ${result.qty} ${product.unit}
+                            </div>
+                            <div class="stock-status">
+                                ${result.qty <= product.reorder_level ? '⚠️ Low Stock Alert!' : '✅ Stock OK'}
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    showMessage(result.error || 'Failed to check stock', 'error');
+                }
+            } catch (error) {
+                console.error('Error checking stock:', error);
+                showMessage('Failed to check stock', 'error');
+            }
+        });
+
+        async function handleStockMovement(form, type) {
+            const formData = new FormData(form);
+            const movementData = {
+                product_id: parseInt(formData.get('product_id')),
+                qty: parseInt(formData.get('qty'))
+            };
+            
+            try {
+                const response = await fetch(`/api/stock/${type}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(movementData)
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    const product = products.find(p => p.id === movementData.product_id);
+                    showMessage(
+                        `Stock ${type} successful! ${product.name} now has ${result.new_stock_level} units`, 
+                        'success'
+                    );
+                    form.reset();
+                    loadProducts(); // Refresh dropdowns with updated stock levels
+                } else {
+                    const error = await response.json();
+                    showMessage(error.error || `Failed to record stock ${type}`, 'error');
+                }
+            } catch (error) {
+                console.error(`Error recording stock ${type}:`, error);
+                showMessage(`Failed to record stock ${type}`, 'error');
+            }
+        }
+
+        function showMessage(message, type) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message message-${type}`;
+            messageDiv.textContent = message;
+            
+            document.body.insertBefore(messageDiv, document.body.firstChild);
+            
+            setTimeout(() => {
+                messageDiv.remove();
+            }, 5000);
+        }
+
+        // Load products on page load
+        document.addEventListener('DOMContentLoaded', loadProducts);
+    </script>
+</body>
+</html>

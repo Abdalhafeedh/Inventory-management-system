@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventory Management System - Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📦 Inventory Management System</h1>
+            <nav>
+                <a href="/" class="nav-link active">Dashboard</a>
+                <a href="/products.html" class="nav-link">Products</a>
+                <a href="/stock.html" class="nav-link">Stock</a>
+            </nav>
+        </header>
+
+        <main>
+            <div class="dashboard-grid">
+                <div class="card">
+                    <h2>Quick Actions</h2>
+                    <div class="quick-actions">
+                        <a href="/products.html" class="btn btn-primary">Add Product</a>
+                        <a href="/stock.html" class="btn btn-secondary">Stock In/Out</a>
+                        <a href="/products.html" class="btn btn-outline">View Products</a>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>Low Stock Alerts</h2>
+                    <div id="low-stock-list">
+                        <div class="loading">Loading alerts...</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>System Status</h2>
+                    <div class="status-info">
+                        <div class="status-item">
+                            <span class="status-label">Total Products:</span>
+                            <span id="total-products">-</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">Low Stock Items:</span>
+                            <span id="low-stock-count">-</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">Last Updated:</span>
+                            <span id="last-updated">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>&copy; 2024 Inventory Management System - Built for SMEs</p>
+        </footer>
+    </div>
+
+    <script>
+        // Load dashboard data
+        async function loadDashboard() {
+            try {
+                // Load low stock alerts
+                const alertsResponse = await fetch('/api/alerts/low-stock');
+                const alerts = await alertsResponse.json();
+                
+                // Load all products for count
+                const productsResponse = await fetch('/api/products');
+                const products = await productsResponse.json();
+                
+                updateLowStockList(alerts);
+                updateSystemStatus(products, alerts);
+                
+            } catch (error) {
+                console.error('Error loading dashboard:', error);
+                document.getElementById('low-stock-list').innerHTML = 
+                    '<div class="error">Failed to load alerts</div>';
+            }
+        }
+
+        function updateLowStockList(alerts) {
+            const container = document.getElementById('low-stock-list');
+            
+            if (alerts.length === 0) {
+                container.innerHTML = '<div class="no-alerts">✅ All products are well stocked!</div>';
+                return;
+            }
+            
+            const alertsHtml = alerts.map(alert => `
+                <div class="alert-item">
+                    <div class="alert-product">
+                        <strong>${alert.name}</strong>
+                        <span class="alert-sku">(${alert.sku})</span>
+                    </div>
+                    <div class="alert-details">
+                        <span class="current-stock">Stock: ${alert.current_stock}</span>
+                        <span class="reorder-level">Reorder at: ${alert.reorder_level}</span>
+                    </div>
+                </div>
+            `).join('');
+            
+            container.innerHTML = alertsHtml;
+        }
+
+        function updateSystemStatus(products, alerts) {
+            document.getElementById('total-products').textContent = products.length;
+            document.getElementById('low-stock-count').textContent = alerts.length;
+            document.getElementById('last-updated').textContent = new Date().toLocaleTimeString();
+        }
+
+        // Load dashboard on page load
+        document.addEventListener('DOMContentLoaded', loadDashboard);
+        
+        // Refresh every 30 seconds
+        setInterval(loadDashboard, 30000);
+    </script>
+</body>
+</html>

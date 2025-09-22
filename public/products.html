@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Products - Inventory Management System</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📦 Inventory Management System</h1>
+            <nav>
+                <a href="/" class="nav-link">Dashboard</a>
+                <a href="/products.html" class="nav-link active">Products</a>
+                <a href="/stock.html" class="nav-link">Stock</a>
+            </nav>
+        </header>
+
+        <main>
+            <div class="page-header">
+                <h2>Product Management</h2>
+                <p>Add new products and manage your inventory catalog</p>
+            </div>
+
+            <div class="content-grid">
+                <div class="card">
+                    <h3>Add New Product</h3>
+                    <form id="product-form">
+                        <div class="form-group">
+                            <label for="name">Product Name *</label>
+                            <input type="text" id="name" name="name" required placeholder="e.g., Wireless Mouse">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="sku">SKU *</label>
+                            <input type="text" id="sku" name="sku" required placeholder="e.g., WM-001">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="unit">Unit *</label>
+                            <input type="text" id="unit" name="unit" required placeholder="e.g., pieces, kg, liters">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="reorder_level">Reorder Level</label>
+                            <input type="number" id="reorder_level" name="reorder_level" min="0" value="0" placeholder="0">
+                            <small>Alert when stock falls below this level</small>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary">Add Product</button>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <h3>Product List</h3>
+                    <div id="products-list">
+                        <div class="loading">Loading products...</div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>&copy; 2024 Inventory Management System - Built for SMEs</p>
+        </footer>
+    </div>
+
+    <script>
+        // Load products list
+        async function loadProducts() {
+            try {
+                const response = await fetch('/api/products');
+                const products = await response.json();
+                updateProductsList(products);
+            } catch (error) {
+                console.error('Error loading products:', error);
+                document.getElementById('products-list').innerHTML = 
+                    '<div class="error">Failed to load products</div>';
+            }
+        }
+
+        function updateProductsList(products) {
+            const container = document.getElementById('products-list');
+            
+            if (products.length === 0) {
+                container.innerHTML = '<div class="no-data">No products found. Add your first product above!</div>';
+                return;
+            }
+            
+            const productsHtml = products.map(product => `
+                <div class="product-item">
+                    <div class="product-info">
+                        <div class="product-name">${product.name}</div>
+                        <div class="product-sku">SKU: ${product.sku}</div>
+                        <div class="product-unit">Unit: ${product.unit}</div>
+                    </div>
+                    <div class="product-stock">
+                        <div class="stock-level ${product.current_stock <= product.reorder_level ? 'low' : 'good'}">
+                            ${product.current_stock}
+                        </div>
+                        <div class="stock-label">in stock</div>
+                        <div class="reorder-info">Reorder at: ${product.reorder_level}</div>
+                    </div>
+                </div>
+            `).join('');
+            
+            container.innerHTML = productsHtml;
+        }
+
+        // Handle form submission
+        document.getElementById('product-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const productData = {
+                name: formData.get('name'),
+                sku: formData.get('sku'),
+                unit: formData.get('unit'),
+                reorder_level: formData.get('reorder_level')
+            };
+            
+            try {
+                const response = await fetch('/api/products', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(productData)
+                });
+                
+                if (response.ok) {
+                    const newProduct = await response.json();
+                    showMessage('Product added successfully!', 'success');
+                    e.target.reset();
+                    loadProducts(); // Refresh the list
+                } else {
+                    const error = await response.json();
+                    showMessage(error.error || 'Failed to add product', 'error');
+                }
+            } catch (error) {
+                console.error('Error adding product:', error);
+                showMessage('Failed to add product', 'error');
+            }
+        });
+
+        function showMessage(message, type) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message message-${type}`;
+            messageDiv.textContent = message;
+            
+            document.body.insertBefore(messageDiv, document.body.firstChild);
+            
+            setTimeout(() => {
+                messageDiv.remove();
+            }, 3000);
+        }
+
+        // Load products on page load
+        document.addEventListener('DOMContentLoaded', loadProducts);
+    </script>
+</body>
+</html>
